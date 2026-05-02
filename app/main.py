@@ -41,7 +41,8 @@ def main():
             else:
                 print(f"{arg}: not found")
 
-
+        elif user_input.strip() == 'pwd':
+            print(os.getcwd())
         else:
             (command, *args) = user_input.split()
             full_path = check_path_variable(command)
