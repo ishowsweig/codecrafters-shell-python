@@ -64,9 +64,17 @@ def extract_redirection(args):
     """
     filtered = []
     stdout_file = None
+    stdout_append = False
     stderr_file = None
     i = 0
     while i < len(args):
+        if args[i] in ('>>', '1>>'):
+            if i + 1 < len(args):
+                stdout_file = args[i + 1]
+                stdout_append = True
+                i += 2
+            else:
+                i += 1
         if args[i] in ('>', '1>'):
             if i + 1 < len(args):
                 stdout_file = args[i + 1]
@@ -82,7 +90,7 @@ def extract_redirection(args):
         else:
             filtered.append(args[i])
             i += 1
-    return filtered, stdout_file, stderr_file
+    return filtered, stdout_file, stdout_append,  stderr_file
 
 
 def check_path_variable(command):
@@ -111,14 +119,15 @@ def main():
         if not args:
             continue
 
-        args, stdout_file, stderr_file = extract_redirection(args)
+        args, stdout_file, stdout_append, stderr_file = extract_redirection(args)
         if not args:
             continue
 
         command = args[0]
         rest = args[1:]
 
-        stdout_out = open(stdout_file, 'w') if stdout_file else None
+        stdout_mode = 'a' if stdout_append else 'w'
+        stdout_out = open(stdout_file, stdout_mode) if stdout_file else None
         stderr_out = open(stderr_file, 'w') if stderr_file else None
 
         try:
