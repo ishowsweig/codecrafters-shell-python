@@ -24,11 +24,23 @@ def parse_args(input_str):
         elif in_double_quote:
             if char == '"':
                 in_double_quote = False
+            elif char == '\\' and i + 1 < len(input_str):
+                # Inside double quotes, backslash escapes certain characters only
+                next_char = input_str[i + 1]
+                if next_char in ('"', '\\', '$', '`', '\n'):
+                    current += next_char
+                    i += 1
+                else:
+                    current += char
             else:
                 current += char  # Everything inside double quotes is literal (for now)
 
-        else:
-            if char == "'":
+        else:   # Unquoted
+            if char == '\\' and i + 1 < len(input_str):
+                # Backslash escapes the next character, then discarded
+                current += input_str[i + 1]
+                i += 1
+            elif char == "'":
                 in_single_quote = True
             elif char == '"':
                 in_double_quote = True
@@ -38,12 +50,9 @@ def parse_args(input_str):
                     current = ''
             else:
                 current += char
-
         i += 1
-
     if current:
         args.append(current)
-
     return args
 
 def check_path_variable(command):
