@@ -9,11 +9,14 @@ def check_path_variable(command):
     dirs = path.split(os.pathsep)
     for directory in dirs:
         if not os.path.isdir(directory):
-          continue
+            continue
         for file in os.listdir(directory):
             filename, ext = os.path.splitext(file)
             if filename.lower() == command:
-                return os.path.join(directory,file)
+                full_path = os.path.join(directory, file)
+                if os.access(full_path, os.X_OK):  # ← executable check
+                    return full_path
+
     return -1
 
 def main():
