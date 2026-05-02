@@ -42,7 +42,7 @@ def main():
                 print(f"{arg}: not found")
 
         else:
-            command, args = user_input.split()
+            (command, *args) = user_input.split()
             if check_path_variable(command) != -1:
                 subprocess.run(args=[*args])
             else:
