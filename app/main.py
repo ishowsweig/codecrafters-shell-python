@@ -46,7 +46,7 @@ def main():
             (command, *args) = user_input.split()
             full_path = check_path_variable(command)
             if full_path != -1:
-                subprocess.run([full_path, *args])
+                subprocess.run([command, *args], executable=full_path)
             else:
                 print(f"{user_input}: command not found")
 
