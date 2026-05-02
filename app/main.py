@@ -2,7 +2,39 @@ import sys
 import os
 import subprocess
 
-BUILTIN_COMMANDS=['exit', 'echo', 'type', 'pwd', 'cd']
+BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
+
+def parse_args(input_str):
+    """Parse a command string into a list of arguments, handling single quotes."""
+    args = []
+    current = ''
+    in_single_quote = False
+    i = 0
+
+    while i < len(input_str):
+        char = input_str[i]
+
+        if in_single_quote:
+            if char == "'":
+                in_single_quote = False  # Close the quote, don't add the quote char
+            else:
+                current += char  # Everything inside quotes is literal
+        else:
+            if char == "'":
+                in_single_quote = True  # Open a quote, don't add the quote char
+            elif char == ' ':
+                if current:  # Only split on spaces outside quotes
+                    args.append(current)
+                    current = ''
+            else:
+                current += char
+
+        i += 1
+
+    if current:  # Don't forget the last argument
+        args.append(current)
+
+    return args
 
 def check_path_variable(command):
     path = os.environ.get('PATH', '')
@@ -14,27 +46,31 @@ def check_path_variable(command):
             filename, ext = os.path.splitext(file)
             if filename.lower() == command:
                 full_path = os.path.join(directory, file)
-                if os.access(full_path, os.X_OK):  # ← executable check
+                if os.access(full_path, os.X_OK):
                     return full_path
     return -1
 
 def main():
     while True:
         sys.stdout.write("$ ")
+        sys.stdout.flush()
         user_input = input()
 
-        # Command: exit
-        if user_input == 'exit':
+        args = parse_args(user_input)
+        if not args:
+            continue
+
+        command = args[0]
+        rest = args[1:]
+
+        if command == 'exit':
             sys.exit(0)
 
-        # Command: echo
-        elif user_input.startswith('echo'):
-            output = user_input.removeprefix('echo ')
-            print(output)
+        elif command == 'echo':
+            print(' '.join(rest))
 
-        # Command: type
-        elif user_input.startswith('type'):
-            arg = user_input.removeprefix('type ')
+        elif command == 'type':
+            arg = rest[0] if rest else ''
             if arg in BUILTIN_COMMANDS:
                 print(f"{arg} is a shell builtin")
             elif check_path_variable(arg) != -1:
@@ -42,12 +78,11 @@ def main():
             else:
                 print(f"{arg}: not found")
 
-        # Command: pwd
-        elif user_input.strip() == 'pwd':
+        elif command == 'pwd':
             print(os.getcwd())
 
-        elif user_input.startswith('cd'):
-            path = user_input.removeprefix('cd').strip()
+        elif command == 'cd':
+            path = rest[0] if rest else ''
             if path == '~' or path.startswith('~/'):
                 home = os.environ.get('HOME', '')
                 path = home + path[1:]
@@ -57,10 +92,9 @@ def main():
                 print(f"cd: {path}: No such file or directory")
 
         else:
-            (command, *args) = user_input.split()
             full_path = check_path_variable(command)
             if full_path != -1:
-                subprocess.run([command, *args], executable=full_path)
+                subprocess.run([command, *rest], executable=full_path)
             else:
                 print(f"{user_input}: command not found")
 
