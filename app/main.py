@@ -5,10 +5,11 @@ import subprocess
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
 
 def parse_args(input_str):
-    """Parse a command string into a list of arguments, handling single quotes."""
+    """Parse a command string into arguments, handling single and double quotes."""
     args = []
     current = ''
     in_single_quote = False
+    in_double_quote = False
     i = 0
 
     while i < len(input_str):
@@ -16,14 +17,23 @@ def parse_args(input_str):
 
         if in_single_quote:
             if char == "'":
-                in_single_quote = False  # Close the quote, don't add the quote char
+                in_single_quote = False
             else:
-                current += char  # Everything inside quotes is literal
+                current += char
+
+        elif in_double_quote:
+            if char == '"':
+                in_double_quote = False
+            else:
+                current += char  # Everything inside double quotes is literal (for now)
+
         else:
             if char == "'":
-                in_single_quote = True  # Open a quote, don't add the quote char
+                in_single_quote = True
+            elif char == '"':
+                in_double_quote = True
             elif char == ' ':
-                if current:  # Only split on spaces outside quotes
+                if current:
                     args.append(current)
                     current = ''
             else:
@@ -31,7 +41,7 @@ def parse_args(input_str):
 
         i += 1
 
-    if current:  # Don't forget the last argument
+    if current:
         args.append(current)
 
     return args
