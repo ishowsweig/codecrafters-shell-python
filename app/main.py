@@ -5,6 +5,7 @@ import subprocess
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
 
 def parse_args(input_str):
+    """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
     args = []
     current = ''
     in_single_quote = False
@@ -33,7 +34,7 @@ def parse_args(input_str):
             else:
                 current += char
 
-        else:
+        else:  # Unquoted
             if char == '\\' and i + 1 < len(input_str):
                 current += input_str[i + 1]
                 i += 1
@@ -55,13 +56,15 @@ def parse_args(input_str):
 
     return args
 
+
 def extract_redirection(args):
     """
-    Scan args for > or 1> redirection tokens.
-    Returns (filtered_args, stdout_file) where stdout_file is None if no redirection.
+    Scan args for >, 1>, and 2> redirection tokens.
+    Returns (filtered_args, stdout_file, stderr_file).
     """
     filtered = []
     stdout_file = None
+    stderr_file = None
     i = 0
     while i < len(args):
         if args[i] in ('>', '1>'):
@@ -69,13 +72,21 @@ def extract_redirection(args):
                 stdout_file = args[i + 1]
                 i += 2
             else:
-                i += 1  # Malformed, skip
+                i += 1
+        elif args[i] == '2>':
+            if i + 1 < len(args):
+                stderr_file = args[i + 1]
+                i += 2
+            else:
+                i += 1
         else:
             filtered.append(args[i])
             i += 1
-    return filtered, stdout_file
+    return filtered, stdout_file, stderr_file
+
 
 def check_path_variable(command):
+    """Search PATH directories for an executable matching the command name."""
     path = os.environ.get('PATH', '')
     dirs = path.split(os.pathsep)
     for directory in dirs:
@@ -89,6 +100,7 @@ def check_path_variable(command):
                     return full_path
     return -1
 
+
 def main():
     while True:
         sys.stdout.write("$ ")
@@ -99,15 +111,15 @@ def main():
         if not args:
             continue
 
-        args, stdout_file = extract_redirection(args)
+        args, stdout_file, stderr_file = extract_redirection(args)
         if not args:
             continue
 
         command = args[0]
         rest = args[1:]
 
-        # Open redirect target if specified
         stdout_out = open(stdout_file, 'w') if stdout_file else None
+        stderr_out = open(stderr_file, 'w') if stderr_file else None
 
         try:
             if command == 'exit':
@@ -137,7 +149,7 @@ def main():
                 if os.path.isdir(path):
                     os.chdir(path)
                 else:
-                    print(f"cd: {path}: No such file or directory")
+                    print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
 
             else:
                 full_path = check_path_variable(command)
@@ -145,14 +157,18 @@ def main():
                     subprocess.run(
                         [command, *rest],
                         executable=full_path,
-                        stdout=stdout_out  # None means inherit terminal stdout
+                        stdout=stdout_out,
+                        stderr=stderr_out
                     )
                 else:
-                    print(f"{command}: command not found")
+                    print(f"{command}: command not found", file=stderr_out or sys.stderr)
 
         finally:
             if stdout_out:
                 stdout_out.close()
+            if stderr_out:
+                stderr_out.close()
+
 
 if __name__ == "__main__":
     main()
