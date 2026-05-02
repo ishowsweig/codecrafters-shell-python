@@ -16,7 +16,6 @@ def check_path_variable(command):
                 full_path = os.path.join(directory, file)
                 if os.access(full_path, os.X_OK):  # ← executable check
                     return full_path
-
     return -1
 
 def main():
@@ -24,13 +23,16 @@ def main():
         sys.stdout.write("$ ")
         user_input = input()
 
+        # Command: exit
         if user_input == 'exit':
             sys.exit(0)
 
+        # Command: echo
         elif user_input.startswith('echo'):
             output = user_input.removeprefix('echo ')
             print(output)
 
+        # Command: type
         elif user_input.startswith('type'):
             arg = user_input.removeprefix('type ')
             if arg in BUILTIN_COMMANDS:
@@ -40,15 +42,20 @@ def main():
             else:
                 print(f"{arg}: not found")
 
+        # Command: pwd
         elif user_input.strip() == 'pwd':
             print(os.getcwd())
 
         elif user_input.startswith('cd'):
             path = user_input.removeprefix('cd').strip()
+            if path == '~' or path.startswith('~/'):
+                home = os.environ.get('HOME', '')
+                path = home + path[1:]
             if os.path.isdir(path):
                 os.chdir(path)
             else:
                 print(f"cd: {path}: No such file or directory")
+
         else:
             (command, *args) = user_input.split()
             full_path = check_path_variable(command)
