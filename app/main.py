@@ -5,7 +5,6 @@ import subprocess
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
 
 def parse_args(input_str):
-    """Parse a command string into arguments, handling single and double quotes."""
     args = []
     current = ''
     in_single_quote = False
@@ -25,7 +24,6 @@ def parse_args(input_str):
             if char == '"':
                 in_double_quote = False
             elif char == '\\' and i + 1 < len(input_str):
-                # Inside double quotes, backslash escapes certain characters only
                 next_char = input_str[i + 1]
                 if next_char in ('"', '\\', '$', '`', '\n'):
                     current += next_char
@@ -33,11 +31,10 @@ def parse_args(input_str):
                 else:
                     current += char
             else:
-                current += char  # Everything inside double quotes is literal (for now)
+                current += char
 
-        else:   # Unquoted
+        else:
             if char == '\\' and i + 1 < len(input_str):
-                # Backslash escapes the next character, then discarded
                 current += input_str[i + 1]
                 i += 1
             elif char == "'":
@@ -50,10 +47,33 @@ def parse_args(input_str):
                     current = ''
             else:
                 current += char
+
         i += 1
+
     if current:
         args.append(current)
+
     return args
+
+def extract_redirection(args):
+    """
+    Scan args for > or 1> redirection tokens.
+    Returns (filtered_args, stdout_file) where stdout_file is None if no redirection.
+    """
+    filtered = []
+    stdout_file = None
+    i = 0
+    while i < len(args):
+        if args[i] in ('>', '1>'):
+            if i + 1 < len(args):
+                stdout_file = args[i + 1]
+                i += 2
+            else:
+                i += 1  # Malformed, skip
+        else:
+            filtered.append(args[i])
+            i += 1
+    return filtered, stdout_file
 
 def check_path_variable(command):
     path = os.environ.get('PATH', '')
@@ -79,43 +99,60 @@ def main():
         if not args:
             continue
 
+        args, stdout_file = extract_redirection(args)
+        if not args:
+            continue
+
         command = args[0]
         rest = args[1:]
 
-        if command == 'exit':
-            sys.exit(0)
+        # Open redirect target if specified
+        stdout_out = open(stdout_file, 'w') if stdout_file else None
 
-        elif command == 'echo':
-            print(' '.join(rest))
+        try:
+            if command == 'exit':
+                sys.exit(0)
 
-        elif command == 'type':
-            arg = rest[0] if rest else ''
-            if arg in BUILTIN_COMMANDS:
-                print(f"{arg} is a shell builtin")
-            elif check_path_variable(arg) != -1:
-                print(f'{arg} is {check_path_variable(arg)}')
+            elif command == 'echo':
+                print(' '.join(rest), file=stdout_out or sys.stdout)
+
+            elif command == 'type':
+                arg = rest[0] if rest else ''
+                out = stdout_out or sys.stdout
+                if arg in BUILTIN_COMMANDS:
+                    print(f"{arg} is a shell builtin", file=out)
+                elif check_path_variable(arg) != -1:
+                    print(f'{arg} is {check_path_variable(arg)}', file=out)
+                else:
+                    print(f"{arg}: not found", file=out)
+
+            elif command == 'pwd':
+                print(os.getcwd(), file=stdout_out or sys.stdout)
+
+            elif command == 'cd':
+                path = rest[0] if rest else ''
+                if path == '~' or path.startswith('~/'):
+                    home = os.environ.get('HOME', '')
+                    path = home + path[1:]
+                if os.path.isdir(path):
+                    os.chdir(path)
+                else:
+                    print(f"cd: {path}: No such file or directory")
+
             else:
-                print(f"{arg}: not found")
+                full_path = check_path_variable(command)
+                if full_path != -1:
+                    subprocess.run(
+                        [command, *rest],
+                        executable=full_path,
+                        stdout=stdout_out  # None means inherit terminal stdout
+                    )
+                else:
+                    print(f"{command}: command not found")
 
-        elif command == 'pwd':
-            print(os.getcwd())
-
-        elif command == 'cd':
-            path = rest[0] if rest else ''
-            if path == '~' or path.startswith('~/'):
-                home = os.environ.get('HOME', '')
-                path = home + path[1:]
-            if os.path.isdir(path):
-                os.chdir(path)
-            else:
-                print(f"cd: {path}: No such file or directory")
-
-        else:
-            full_path = check_path_variable(command)
-            if full_path != -1:
-                subprocess.run([command, *rest], executable=full_path)
-            else:
-                print(f"{user_input}: command not found")
+        finally:
+            if stdout_out:
+                stdout_out.close()
 
 if __name__ == "__main__":
     main()
