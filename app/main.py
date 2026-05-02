@@ -2,8 +2,7 @@ import sys
 import os
 import subprocess
 
-BUILTIN_COMMANDS=['exit', 'echo', 'type', 'pwd']
-PATH_COMMANDS = os.environ
+BUILTIN_COMMANDS=['exit', 'echo', 'type', 'pwd', 'cd']
 
 def check_path_variable(command):
     path = os.environ.get('PATH', '')
@@ -43,6 +42,13 @@ def main():
 
         elif user_input.strip() == 'pwd':
             print(os.getcwd())
+
+        elif user_input.startswith('cd'):
+            path = user_input.removeprefix('cd').strip()
+            if os.path.isdir(path):
+                os.chdir(path)
+            else:
+                print(f"cd: {path}: No such file or directory")
         else:
             (command, *args) = user_input.split()
             full_path = check_path_variable(command)
