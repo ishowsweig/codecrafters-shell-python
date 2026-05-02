@@ -59,8 +59,8 @@ def parse_args(input_str):
 
 def extract_redirection(args):
     """
-    Scan args for >, 1>, and 2> redirection tokens.
-    Returns (filtered_args, stdout_file, stderr_file).
+    Scan args for >, 1>, 2>, >>, 1>> redirection tokens.
+    Returns (filtered_args, stdout_file, stdout_append, stderr_file).
     """
     filtered = []
     stdout_file = None
@@ -75,9 +75,10 @@ def extract_redirection(args):
                 i += 2
             else:
                 i += 1
-        if args[i] in ('>', '1>'):
+        elif args[i] in ('>', '1>'):
             if i + 1 < len(args):
                 stdout_file = args[i + 1]
+                stdout_append = False
                 i += 2
             else:
                 i += 1
@@ -90,7 +91,7 @@ def extract_redirection(args):
         else:
             filtered.append(args[i])
             i += 1
-    return filtered, stdout_file, stdout_append,  stderr_file
+    return filtered, stdout_file, stdout_append, stderr_file
 
 
 def check_path_variable(command):
