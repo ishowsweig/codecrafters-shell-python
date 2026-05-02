@@ -1,5 +1,6 @@
 import sys
 import os
+import subprocess
 
 BUILTIN_COMMANDS=['exit', 'echo', 'type']
 PATH_COMMANDS = os.environ
@@ -41,7 +42,11 @@ def main():
                 print(f"{arg}: not found")
 
         else:
-            print(f"{user_input}: command not found")
+            command, arg1, arg2 = user_input.split()
+            if check_path_variable(command) != -1:
+                subprocess.run(args=[arg1, arg2])
+            else:
+                print(f"{user_input}: command not found")
 
 if __name__ == "__main__":
     main()
