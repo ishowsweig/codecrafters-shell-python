@@ -1,7 +1,20 @@
 import sys
+import os
 
 BUILTIN_COMMANDS=['exit', 'echo', 'type']
+PATH_COMMANDS = os.environ
 
+def check_path_variable(command):
+    path = os.environ.get('PATH', '')
+    dirs = path.split(os.pathsep)
+    for directory in dirs:
+        if not os.path.isdir(directory):
+          continue
+        for file in os.listdir(directory):
+            filename, ext = os.path.splitext(file)
+            if filename.lower() == command:
+                return os.path.join(directory,file)
+    return -1
 
 def main():
     while True:
@@ -19,6 +32,8 @@ def main():
             arg = user_input.removeprefix('type ')
             if arg in BUILTIN_COMMANDS:
                 print(f"{arg} is a shell builtin")
+            elif check_path_variable(arg) != -1:
+                print(f'{arg} is {check_path_variable(arg)}')
             else:
                 print(f"{arg}: not found")
 
