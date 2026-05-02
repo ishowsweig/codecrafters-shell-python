@@ -2,7 +2,7 @@ import sys
 import os
 import subprocess
 
-BUILTIN_COMMANDS=['exit', 'echo', 'type']
+BUILTIN_COMMANDS=['exit', 'echo', 'type', 'pwd']
 PATH_COMMANDS = os.environ
 
 def check_path_variable(command):
