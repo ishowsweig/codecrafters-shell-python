@@ -105,7 +105,7 @@ readline.parse_and_bind('tab: complete')
 readline.parse_and_bind('set completion-query-items -1')
 readline.parse_and_bind('set show-all-if-unmodified off')
 readline.set_completion_display_matches_hook(lambda *_: None)
-
+readline.set_completer_delims(' ')  # add this
 
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
