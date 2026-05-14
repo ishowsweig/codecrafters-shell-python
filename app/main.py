@@ -18,19 +18,46 @@ def get_path_executables():
                 executables.add(file)
     return executables
 
+_tab_pressed_once = False
+
 def completer(text, state):
+    global _tab_pressed_once
+
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
-    if state < len(matches):
-        return matches[state] + ' '
+
+    if len(matches) == 1:
+        _tab_pressed_once = False
+        if state == 0:
+            return matches[0] + ' '
+        return None
+
+    elif len(matches) > 1:
+        if not _tab_pressed_once:
+            # First TAB: ring the bell, do not complete
+            _tab_pressed_once = True
+            sys.stdout.write('\x07')
+            sys.stdout.flush()
+            return None
+        else:
+            # Second TAB: print matches and reshow prompt with input
+            _tab_pressed_once = False
+            if state == 0:
+                sys.stdout.write('\n' + '  '.join(matches) + '\n')
+                sys.stdout.write('$ ' + text)
+                sys.stdout.flush()
+            return None
+
+    _tab_pressed_once = False
     return None
 
 # Register the completer and set tab as completion key
 readline.set_completer(completer)
 readline.parse_and_bind('tab: complete')
+readline.parse_and_bind('set completion-query-items -1')
+readline.parse_and_bind('set show-all-if-unmodified off')
+readline.set_completion_display_matches_hook(lambda *_: None)
 
-# # Prevent readline for adding a space or listing on its own
-# readline.set_completion_display_matches_hook(lambda *_: None)
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
     args = []
