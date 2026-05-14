@@ -5,6 +5,7 @@ import readline
 
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
 
+
 def get_path_executables():
     """Return a set of all executable names found in PATH directories."""
     executables = set()
@@ -18,6 +19,7 @@ def get_path_executables():
                 executables.add(file)
     return executables
 
+
 def longest_common_prefix(strings):
     if not strings:
         return ''
@@ -29,27 +31,36 @@ def longest_common_prefix(strings):
                 return ''
     return prefix
 
+
 _tab_pressed_once = False
+
 
 def completer(text, state):
     global _tab_pressed_once
 
-    # Get the full line to determine context
     full_line = readline.get_line_buffer()
 
-    # If there's a space in the line, we're completing a filename argument
+    # Filename/path completion when typing an argument
     if ' ' in full_line:
-        # text is the partial filename after the last space
+        if '/' in text:
+            dir_part, prefix = text.rsplit('/', 1)
+            search_dir = dir_part + '/'
+        else:
+            dir_part = '.'
+            prefix = text
+            search_dir = ''
+
         try:
-            files = os.listdir('.')
+            entries = os.listdir(dir_part)
         except OSError:
             return None
-        matches = sorted(f for f in files if f.startswith(text))
+
+        matches = sorted(e for e in entries if e.startswith(prefix))
         if state < len(matches):
-            return matches[state] + ' '
+            return search_dir + matches[state] + ' '
         return None
 
-    # Otherwise we're completing a command name (existing logic)
+    # Command name completion
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
 
@@ -84,15 +95,13 @@ def completer(text, state):
                 sys.stdout.flush()
             return None
 
-    _tab_pressed_once = False
-    return None
 
-# Register the completer and set tab as completion key
 readline.set_completer(completer)
 readline.parse_and_bind('tab: complete')
 readline.parse_and_bind('set completion-query-items -1')
 readline.parse_and_bind('set show-all-if-unmodified off')
 readline.set_completion_display_matches_hook(lambda *_: None)
+
 
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
@@ -148,11 +157,15 @@ def parse_args(input_str):
 
 
 def extract_redirection(args):
+    """
+    Scan args for >, 1>, 2>, >>, 1>>, 2>> redirection tokens.
+    Returns (filtered_args, stdout_file, stdout_append, stderr_file, stderr_append).
+    """
     filtered = []
     stdout_file = None
     stdout_append = False
     stderr_file = None
-    stderr_append = False  # add this
+    stderr_append = False
     i = 0
     while i < len(args):
         if args[i] in ('>>', '1>>'):
@@ -169,7 +182,7 @@ def extract_redirection(args):
                 i += 2
             else:
                 i += 1
-        elif args[i] == '2>>':          # add this before '2>'
+        elif args[i] == '2>>':
             if i + 1 < len(args):
                 stderr_file = args[i + 1]
                 stderr_append = True
@@ -179,14 +192,14 @@ def extract_redirection(args):
         elif args[i] == '2>':
             if i + 1 < len(args):
                 stderr_file = args[i + 1]
-                stderr_append = False   # explicit now
+                stderr_append = False
                 i += 2
             else:
                 i += 1
         else:
             filtered.append(args[i])
             i += 1
-    return filtered, stdout_file, stdout_append, stderr_file, stderr_append  # add stderr_append
+    return filtered, stdout_file, stdout_append, stderr_file, stderr_append
 
 
 def check_path_variable(command):
@@ -215,7 +228,6 @@ def main():
         if not args:
             continue
 
-        # unpack the new return value
         args, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(args)
         if not args:
             continue
@@ -227,6 +239,7 @@ def main():
         stderr_mode = 'a' if stderr_append else 'w'
         stdout_out = open(stdout_file, stdout_mode) if stdout_file else None
         stderr_out = open(stderr_file, stderr_mode) if stderr_file else None
+
         try:
             if command == 'exit':
                 sys.exit(0)
