@@ -40,7 +40,9 @@ def completer(text, state):
 
     full_line = readline.get_line_buffer()
 
-    # Filename/path completion when typing an argument
+    # ------------------------------------------------------------------ #
+    # Filename / path completion (when typing an argument after a space)  #
+    # ------------------------------------------------------------------ #
     if ' ' in full_line:
         if '/' in text:
             dir_part, prefix = text.rsplit('/', 1)
@@ -53,18 +55,50 @@ def completer(text, state):
         try:
             entries = os.listdir(dir_part)
         except OSError:
+            _tab_pressed_once = False
+            sys.stdout.write('\x07')
+            sys.stdout.flush()
             return None
 
         matches = sorted(e for e in entries if e.startswith(prefix))
-        if state < len(matches):
-            match = matches[state]
-            full_match_path = os.path.join(dir_part, match)
-            # Add trailing slash for directories, space for files
-            suffix = '/' if os.path.isdir(full_match_path) else ' '
-            return search_dir + match + suffix
-        return None
 
-    # Command name completion
+        if not matches:
+            _tab_pressed_once = False
+            sys.stdout.write('\x07')
+            sys.stdout.flush()
+            return None
+
+        if len(matches) == 1:
+            _tab_pressed_once = False
+            if state == 0:
+                match = matches[0]
+                full_match_path = os.path.join(dir_part, match)
+                suffix = '/' if os.path.isdir(full_match_path) else ' '
+                return search_dir + match + suffix
+            return None
+
+        # Multiple matches
+        display = [
+            e + '/' if os.path.isdir(os.path.join(dir_part, e)) else e
+            for e in matches
+        ]
+
+        if not _tab_pressed_once:
+            _tab_pressed_once = True
+            sys.stdout.write('\x07')
+            sys.stdout.flush()
+            return None
+        else:
+            _tab_pressed_once = False
+            if state == 0:
+                sys.stdout.write('\n' + '  '.join(display) + '\n')
+                sys.stdout.write('$ ' + full_line)
+                sys.stdout.flush()
+            return None
+
+    # ------------------------------------------------------------------ #
+    # Command name completion                                              #
+    # ------------------------------------------------------------------ #
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
 
@@ -105,7 +139,8 @@ readline.parse_and_bind('tab: complete')
 readline.parse_and_bind('set completion-query-items -1')
 readline.parse_and_bind('set show-all-if-unmodified off')
 readline.set_completion_display_matches_hook(lambda *_: None)
-readline.set_completer_delims(' ')  # add this
+readline.set_completer_delims(' ')
+
 
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
