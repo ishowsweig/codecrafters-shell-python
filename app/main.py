@@ -55,7 +55,11 @@ def completer(text, state):
         except OSError:
             return None
 
-        matches = sorted(e for e in entries if e.startswith(prefix))
+        matches = sorted(
+            e for e in entries
+            if e.startswith(prefix)
+            and os.path.isfile(os.path.join(dir_part, e))  # only files, not dirs
+        )
         if state < len(matches):
             return search_dir + matches[state] + ' '
         return None
