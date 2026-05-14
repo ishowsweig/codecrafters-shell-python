@@ -18,6 +18,17 @@ def get_path_executables():
                 executables.add(file)
     return executables
 
+def longest_common_prefix(strings):
+    if not strings:
+        return ''
+    prefix = strings[0]
+    for s in strings[1:]:
+        while not s.startswith(prefix):
+            prefix = prefix[:-1]
+            if not prefix:
+                return ''
+    return prefix
+
 _tab_pressed_once = False
 
 def completer(text, state):
@@ -26,21 +37,36 @@ def completer(text, state):
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
 
+    if not matches:
+        _tab_pressed_once = False
+        return None
+
     if len(matches) == 1:
         _tab_pressed_once = False
         if state == 0:
             return matches[0] + ' '
         return None
 
-    elif len(matches) > 1:
+    # Multiple matches — find LCP
+    lcp = longest_common_prefix(matches)
+
+    if lcp > text:
+        # Can complete further to LCP — do it on first TAB
+        _tab_pressed_once = False
+        if state == 0:
+            return lcp  # no trailing space, more matches remain
+        return None
+
+    else:
+        # LCP == text, can't complete further
         if not _tab_pressed_once:
-            # First TAB: ring the bell, do not complete
+            # First TAB: ring bell
             _tab_pressed_once = True
             sys.stdout.write('\x07')
             sys.stdout.flush()
             return None
         else:
-            # Second TAB: print matches and reshow prompt with input
+            # Second TAB: show all matches
             _tab_pressed_once = False
             if state == 0:
                 sys.stdout.write('\n' + '  '.join(matches) + '\n')
