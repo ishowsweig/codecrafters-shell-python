@@ -1,8 +1,20 @@
 import sys
 import os
 import subprocess
+import readline
 
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
+
+def completer(text, state):
+    """Return the state-th completion for text."""
+    matches = [cmd for cmd in BUILTIN_COMMANDS if cmd.startswith(text)]
+    if state < len(matches):
+        return matches[state] + ' ' # trailing space so user can type args immediately
+    return None
+
+# Register the completer and set tab as completion key
+readline.set_completer(completer)
+readline.parse_and_bind('tab: complete')
 
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
