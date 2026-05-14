@@ -34,6 +34,22 @@ _tab_pressed_once = False
 def completer(text, state):
     global _tab_pressed_once
 
+    # Get the full line to determine context
+    full_line = readline.get_line_buffer()
+
+    # If there's a space in the line, we're completing a filename argument
+    if ' ' in full_line:
+        # text is the partial filename after the last space
+        try:
+            files = os.listdir('.')
+        except OSError:
+            return None
+        matches = sorted(f for f in files if f.startswith(text))
+        if state < len(matches):
+            return matches[state] + ' '
+        return None
+
+    # Otherwise we're completing a command name (existing logic)
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
 
@@ -47,30 +63,24 @@ def completer(text, state):
             return matches[0] + ' '
         return None
 
-    # Multiple matches — find LCP
     lcp = longest_common_prefix(matches)
 
     if lcp > text:
-        # Can complete further to LCP — do it on first TAB
         _tab_pressed_once = False
         if state == 0:
-            return lcp  # no trailing space, more matches remain
+            return lcp
         return None
-
     else:
-        # LCP == text, can't complete further
         if not _tab_pressed_once:
-            # First TAB: ring bell
             _tab_pressed_once = True
             sys.stdout.write('\x07')
             sys.stdout.flush()
             return None
         else:
-            # Second TAB: show all matches
             _tab_pressed_once = False
             if state == 0:
                 sys.stdout.write('\n' + '  '.join(matches) + '\n')
-                sys.stdout.write('$ ' + text)
+                sys.stdout.write('$ ' + full_line)
                 sys.stdout.flush()
             return None
 
