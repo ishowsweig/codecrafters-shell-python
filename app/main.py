@@ -55,13 +55,13 @@ def completer(text, state):
         except OSError:
             return None
 
-        matches = sorted(
-            e for e in entries
-            if e.startswith(prefix)
-            and os.path.isfile(os.path.join(dir_part, e))  # only files, not dirs
-        )
+        matches = sorted(e for e in entries if e.startswith(prefix))
         if state < len(matches):
-            return search_dir + matches[state] + ' '
+            match = matches[state]
+            full_match_path = os.path.join(dir_part, match)
+            # Add trailing slash for directories, space for files
+            suffix = '/' if os.path.isdir(full_match_path) else ' '
+            return search_dir + match + suffix
         return None
 
     # Command name completion
