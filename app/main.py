@@ -58,15 +58,11 @@ def parse_args(input_str):
 
 
 def extract_redirection(args):
-    """
-    Scan args for >, 1>, 2>, >>, 1>>, 2>> redirection tokens.
-    Returns (filtered_args, stdout_file, stdout_append, stderr_file, stderr_append).
-    """
     filtered = []
     stdout_file = None
     stdout_append = False
     stderr_file = None
-    stderr_append = False
+    stderr_append = False  # add this
     i = 0
     while i < len(args):
         if args[i] in ('>>', '1>>'):
@@ -83,7 +79,7 @@ def extract_redirection(args):
                 i += 2
             else:
                 i += 1
-        elif args[i] == '2>>':
+        elif args[i] == '2>>':          # add this before '2>'
             if i + 1 < len(args):
                 stderr_file = args[i + 1]
                 stderr_append = True
@@ -93,14 +89,14 @@ def extract_redirection(args):
         elif args[i] == '2>':
             if i + 1 < len(args):
                 stderr_file = args[i + 1]
-                stderr_append = False
+                stderr_append = False   # explicit now
                 i += 2
             else:
                 i += 1
         else:
             filtered.append(args[i])
             i += 1
-    return filtered, stdout_file, stdout_append, stderr_file, stderr_append
+    return filtered, stdout_file, stdout_append, stderr_file, stderr_append  # add stderr_append
 
 
 def check_path_variable(command):
@@ -129,8 +125,66 @@ def main():
         if not args:
             continue
 
+        # unpack the new return value
         args, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(args)
         if not args:
             continue
 
-        command = args
+        command = args[0]
+        rest = args[1:]
+
+        stdout_mode = 'a' if stdout_append else 'w'
+        stderr_mode = 'a' if stderr_append else 'w'
+        stdout_out = open(stdout_file, stdout_mode) if stdout_file else None
+        stderr_out = open(stderr_file, stderr_mode) if stderr_file else None
+        try:
+            if command == 'exit':
+                sys.exit(0)
+
+            elif command == 'echo':
+                print(' '.join(rest), file=stdout_out or sys.stdout)
+
+            elif command == 'type':
+                arg = rest[0] if rest else ''
+                out = stdout_out or sys.stdout
+                if arg in BUILTIN_COMMANDS:
+                    print(f"{arg} is a shell builtin", file=out)
+                elif check_path_variable(arg) != -1:
+                    print(f'{arg} is {check_path_variable(arg)}', file=out)
+                else:
+                    print(f"{arg}: not found", file=out)
+
+            elif command == 'pwd':
+                print(os.getcwd(), file=stdout_out or sys.stdout)
+
+            elif command == 'cd':
+                path = rest[0] if rest else ''
+                if path == '~' or path.startswith('~/'):
+                    home = os.environ.get('HOME', '')
+                    path = home + path[1:]
+                if os.path.isdir(path):
+                    os.chdir(path)
+                else:
+                    print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
+
+            else:
+                full_path = check_path_variable(command)
+                if full_path != -1:
+                    subprocess.run(
+                        [command, *rest],
+                        executable=full_path,
+                        stdout=stdout_out,
+                        stderr=stderr_out
+                    )
+                else:
+                    print(f"{command}: command not found", file=stderr_out or sys.stderr)
+
+        finally:
+            if stdout_out:
+                stdout_out.close()
+            if stderr_out:
+                stderr_out.close()
+
+
+if __name__ == "__main__":
+    main()
