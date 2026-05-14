@@ -5,8 +5,22 @@ import readline
 
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
 
+def get_path_executables():
+    """Return a set of all executable names found in PATH directories."""
+    executables = set()
+    path = os.environ.get('PATH', '')
+    for directory in path.split(os.pathsep):
+        if not os.path.isdir(directory):
+            continue
+        for file in os.listdir(directory):
+            full_path = os.path.join(directory, file)
+            if os.access(full_path, os.X_OK):
+                executables.add(file)
+    return executables
+
 def completer(text, state):
     """Return the state-th completion for text."""
+    candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = [cmd for cmd in BUILTIN_COMMANDS if cmd.startswith(text)]
     if state < len(matches):
         return matches[state] + ' ' # trailing space so user can type args immediately
