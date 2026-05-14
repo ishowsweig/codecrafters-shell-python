@@ -19,17 +19,18 @@ def get_path_executables():
     return executables
 
 def completer(text, state):
-    """Return the state-th completion for text."""
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
-    matches = [cmd for cmd in BUILTIN_COMMANDS if cmd.startswith(text)]
+    matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
     if state < len(matches):
-        return matches[state] + ' ' # trailing space so user can type args immediately
+        return matches[state] + ' '
     return None
 
 # Register the completer and set tab as completion key
 readline.set_completer(completer)
 readline.parse_and_bind('tab: complete')
 
+# # Prevent readline for adding a space or listing on its own
+# readline.set_completion_display_matches_hook(lambda *_: None)
 def parse_args(input_str):
     """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
     args = []
