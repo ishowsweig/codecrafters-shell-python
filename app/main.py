@@ -373,6 +373,10 @@ def main():
                     completer_path = rest[1] if len(rest) > 1 else ''
                     cmd_name = rest[2] if len(rest) > 2 else ''
                     COMPLETIONS[cmd_name] = completer_path
+                # -r tells complete to remove registered completion rules for specified command
+                elif rest and rest[0] == '-r':
+                    cmd_name = rest[1] if len(rest) > 1 else ''
+                    COMPLETIONS.pop(cmd_name, None) # no-op if not registered
                 # '-p' tells complete to print the completion specification registered for a given command
                 elif rest and rest[0] == '-p':
                     cmd_name = rest[1] if len(rest) > 1 else ''
