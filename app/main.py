@@ -46,6 +46,21 @@ def completer(text, state):
     # Filename / path completion (when typing an argument after a space)  #
     # ------------------------------------------------------------------ #
     if ' ' in full_line:
+        cmd = full_line.split()[0]
+        if cmd in COMPLETIONS:
+            if state == 0:
+                try:
+                    result = subprocess.run(
+                        [COMPLETIONS[cmd]],
+                        capture_output=True, text=True
+                    )
+                    lines = result.stdout.strip().splitlines()
+                    if len(lines) == 1:
+                        return lines[0] + ' '
+                except Exception:
+                    pass
+            return None
+
         if '/' in text:
             dir_part, prefix = text.rsplit('/', 1)
             search_dir = dir_part + '/'
