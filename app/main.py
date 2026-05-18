@@ -186,13 +186,13 @@ def completer(text, state):
         sys.stdout.write("\x07")
         sys.stdout.flush()
         return None
-
-    _tab_pressed_once = False
-    if state == 0:
-        sys.stdout.write("\n" + "  ".join(matches) + "\n")
-        sys.stdout.write("$ " + full_line)
-        sys.stdout.flush()
-    return None
+    else:
+        _tab_pressed_once = False
+        if state == 0:
+            sys.stdout.write("\n" + "  ".join(matches) + "\n")
+            sys.stdout.write("$ " + full_line)
+            sys.stdout.flush()
+        return None
 
 
 readline.set_completer(completer)
