@@ -64,9 +64,24 @@ def completer(text, state):
                         capture_output=True, text=True,
                         env={**os.environ, 'COMP_LINE': full_line, 'COMP_POINT': str(len(full_line))}
                     )
-                    lines = result.stdout.strip().splitlines()
+                    lines = sorted(line for line in result.stdout.splitlines() if line.strip())
+
+                    if len(lines) == 0:
+                        pass
                     if len(lines) == 1:
+                        _tab_pressed_once = False
                         return lines[0] + ' '
+                    else:
+                        # Multiple candidates: bell first, list on second tab
+                        if not _tab_pressed_once:
+                            _tab_pressed_once = True
+                            sys.stdout.write('\x07')
+                            sys.stdout.flush()
+                        else:
+                            _tab_pressed_once = False
+                            sys.stdout.write('\n' + '  '.join(lines) + '\n')
+                            sys.stdout.write('$ ' + full_line)
+                            sys.stdout.flush()
                 except Exception:
                     pass
             return None
