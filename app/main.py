@@ -395,10 +395,14 @@ def main():
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
             elif command == 'jobs':
-                for job in JOBS:
-                    status = 'Running'
-                    marker = '+'
-                    print(f"[{job['num']}]{marker}  {status:<23} {job['cmd']}")
+                for i, job in enumerate(JOBS):
+                    if i == len(JOBS) - 1:
+                        marker = '+'
+                    elif i == len(JOBS) - 2:
+                        marker = '-'
+                    else:
+                        marker = ' '
+                    print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
 
             else:
                 full_path = check_path_variable(command)
