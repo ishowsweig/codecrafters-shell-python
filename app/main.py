@@ -7,6 +7,9 @@ import readline
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs']
 # Registered completer script commands
 COMPLETIONS = {}    # command -> completer_path
+# Background jobs
+JOBS = []   # [job_number, pid, command_string]
+
 
 def get_path_executables():
     """Return a set of all executable names found in PATH directories."""
@@ -325,6 +328,12 @@ def main():
             continue
 
         args, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(args)
+
+        # Check for background execution
+        background = False
+        if args and args[-1] == '&':
+            background = True
+            args = args[:-1]
         if not args:
             continue
 
@@ -391,12 +400,23 @@ def main():
             else:
                 full_path = check_path_variable(command)
                 if full_path != -1:
-                    subprocess.run(
-                        [command, *rest],
-                        executable=full_path,
-                        stdout=stdout_out,
-                        stderr=stderr_out
-                    )
+                    if background:
+                        proc = subprocess.Popen(
+                            [command, *rest],
+                            executable=full_path,
+                            stdout=stdout_out,
+                            stderr=stderr_out
+                        )
+                        job_num = len(JOBS) + 1
+                        JOBS.append([job_num, proc.pid, ' '.join(args)])
+                        print(f"[{job_num}] {proc.pid}")
+                    else:
+                        subprocess.run(
+                            [command, *rest],
+                            executable=full_path,
+                            stdout=stdout_out,
+                            stderr=stderr_out
+                        )
                 else:
                     print(f"{command}: command not found", file=stderr_out or sys.stderr)
 
