@@ -395,7 +395,10 @@ def main():
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
             elif command == 'jobs':
-                pass
+                for job in JOBS:
+                    status = 'Running'
+                    marker = '+'
+                    print(f"[{job['num']}]{marker}  {status:<23} {job['cmd']}")
 
             else:
                 full_path = check_path_variable(command)
@@ -408,7 +411,7 @@ def main():
                             stderr=stderr_out
                         )
                         job_num = len(JOBS) + 1
-                        JOBS.append([job_num, proc.pid, ' '.join(args)])
+                        JOBS.append({'num': job_num, 'pid': proc.pid, 'cmd': ' '.join(args) + ' &', 'proc': proc})
                         print(f"[{job_num}] {proc.pid}")
                     else:
                         subprocess.run(
