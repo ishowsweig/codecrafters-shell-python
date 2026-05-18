@@ -3,8 +3,10 @@ import os
 import subprocess
 import readline
 
+# Built-in shell commands
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete']
-
+# Registered completer script commands
+COMPLETIONS = {}    # command -> completer_path
 
 def get_path_executables():
     """Return a set of all executable names found in PATH directories."""
@@ -319,10 +321,21 @@ def main():
                 else:
                     print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
 
+            # 'complete' command: registers completer scripts commands
             elif command == 'complete':
-                if rest and rest[0] == '-p':
+                # '-C' tells complete to register a completer script for a command
+                if rest and rest[0] == '-C':
+                    completer_path = rest[1] if len(rest) > 1 else ''
+                    cmd_name = rest[2] if len(rest) > 2 else ''
+                    COMPLETIONS[cmd_name] = completer_path
+                # '-p' tells complete to print the completion specification registered for a given command
+                elif rest and rest[0] == '-p':
                     cmd_name = rest[1] if len(rest) > 1 else ''
-                    print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
+                    if cmd_name in COMPLETIONS:
+                        path = COMPLETIONS[cmd_name]
+                        print(f"complete -C '{path}' {cmd_name}", file=stdout_out or sys.stdout)
+                    else:
+                        print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
             else:
                 full_path = check_path_variable(command)
