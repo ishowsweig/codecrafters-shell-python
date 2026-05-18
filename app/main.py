@@ -61,7 +61,8 @@ def completer(text, state):
 
                     result = subprocess.run(
                         [COMPLETIONS[cmd], cmd, text, prev_word],
-                        capture_output=True, text=True
+                        capture_output=True, text=True,
+                        env={**os.environ, 'COMP_LINE': full_line, 'COMP_POINT': str(len(full_line))}
                     )
                     lines = result.stdout.strip().splitlines()
                     if len(lines) == 1:
