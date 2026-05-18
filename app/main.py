@@ -316,9 +316,31 @@ def check_path_variable(command):
                     return full_path
     return -1
 
+def reap_jobs():
+    """Check for completed jobs, print Done lines, remove from JOBS."""
+    for job in JOBS:
+        job['done'] = job['proc'].poll() is not None
+
+    done_jobs = sorted([j for j in JOBS if j['done']], key=lambda j: j['num'])
+    all_jobs = sorted(JOBS, key=lambda j: j['num'])
+
+    for job in done_jobs:
+        i = all_jobs.index(job)
+        if i == len(all_jobs) - 1:
+            marker = '+'
+        elif i == len(all_jobs) - 2:
+            marker = '-'
+        else:
+            marker = ' '
+        cmd = job['cmd'].removesuffix(' &')
+        print(f"[{job['num']}]{marker}  {'Done':<23} {cmd}")
+
+    JOBS[:] = [j for j in JOBS if not j['done']]
+
 
 def main():
     while True:
+        reap_jobs()
         sys.stdout.write("$ ")
         sys.stdout.flush()
         user_input = input()
@@ -394,36 +416,14 @@ def main():
                     else:
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
-            elif command == 'jobs':
-                done = []
-                still_running = []
-                for job in JOBS:
-                    if job['proc'].poll() is not None:
-                        done.append(job)
-                    else:
-                        still_running.append(job)
-
-                # Combine for display: running jobs stay, done jobs shown then removed
-                display = still_running + done
-                all_jobs = sorted(done + still_running, key=lambda j: j['num'])
-                for job in all_jobs:
-                    is_done = job['proc'].poll() is not None
-                    if len(all_jobs) == 1:
-                        marker = '+'
-                    elif job == all_jobs[-1]:
-                        marker = '+'
-                    elif job == all_jobs[-2]:
-                        marker = '-'
-                    else:
-                        marker = ' '
-                    if is_done:
-                        cmd = job['cmd'].removesuffix(' &')
-                        print(f"[{job['num']}]{marker}  {'Done':<23} {cmd}")
-                    else:
+                elif command == 'jobs':
+                    # First reap done jobs (prints Done lines and removes them)
+                    reap_jobs()
+                    # Then display remaining running jobs
+                    all_jobs = sorted(JOBS, key=lambda j: j['num'])
+                    for i, job in enumerate(all_jobs):
+                        marker = '+' if i == len(all_jobs) - 1 else '-' if i == len(all_jobs) - 2 else ' '
                         print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
-                # Remove done jobs from JOBS
-                for job in done:
-                    JOBS.remove(job)
 
             else:
                 full_path = check_path_variable(command)
