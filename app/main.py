@@ -72,7 +72,12 @@ def completer(text, state):
                         _tab_pressed_once = False
                         return lines[0] + ' '
                     else:
-                        # Multiple candidates: bell first, list on second tab
+                        # Multiple candidates: check for LCP first
+                        lcp = longest_common_prefix(lines)
+                        if lcp > text:
+                            _tab_pressed_once = False
+                            return lcp + ' ' if len([l for l in lines if l == lcp]) == 1 else lcp
+                        # LCP == current input: bell first, list on second tab
                         if not _tab_pressed_once:
                             _tab_pressed_once = True
                             sys.stdout.write('\x07')
