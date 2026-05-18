@@ -395,14 +395,35 @@ def main():
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
             elif command == 'jobs':
-                for i, job in enumerate(JOBS):
-                    if i == len(JOBS) - 1:
+                done = []
+                still_running = []
+                for job in JOBS:
+                    if job['proc'].poll() is not None:
+                        done.append(job)
+                    else:
+                        still_running.append(job)
+
+                # Combine for display: running jobs stay, done jobs shown then removed
+                display = still_running + done
+                all_jobs = sorted(done + still_running, key=lambda j: j['num'])
+                for job in all_jobs:
+                    is_done = job['proc'].poll() is not None
+                    if len(all_jobs) == 1:
                         marker = '+'
-                    elif i == len(JOBS) - 2:
+                    elif job == all_jobs[-1]:
+                        marker = '+'
+                    elif job == all_jobs[-2]:
                         marker = '-'
                     else:
                         marker = ' '
-                    print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
+                    if is_done:
+                        cmd = job['cmd'].removesuffix(' &')
+                        print(f"[{job['num']}]{marker}  {'Done':<23} {cmd}")
+                    else:
+                        print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
+                # Remove done jobs from JOBS
+                for job in done:
+                    JOBS.remove(job)
 
             else:
                 full_path = check_path_variable(command)
