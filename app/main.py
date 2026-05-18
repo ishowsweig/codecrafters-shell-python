@@ -3,16 +3,12 @@ import os
 import subprocess
 import readline
 
-# Built-in shell commands
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs']
-# Registered completer script commands
-COMPLETIONS = {}    # command -> completer_path
-# Background jobs
-JOBS = []   # [job_number, pid, command_string]
+COMPLETIONS = {}   # command -> completer_path
+JOBS = []          # list of job dicts
 
 
 def get_path_executables():
-    """Return a set of all executable names found in PATH directories."""
     executables = set()
     path = os.environ.get('PATH', '')
     for directory in path.split(os.pathsep):
@@ -50,17 +46,13 @@ def completer(text, state):
     # ------------------------------------------------------------------ #
     if ' ' in full_line:
         cmd = full_line.split()[0]
+
+        # Registered completer script takes priority
         if cmd in COMPLETIONS:
             if state == 0:
                 try:
-                    # argv[2]: current word being completed (text)
-                    # argv[3]: previous word (word before cursor), or empty string
                     parts = full_line.split()
-                    prev_word = parts[-2] if len(parts) >= 2 and not full_line.endswith(' ') else (
-                        parts[-1] if parts else '')
-                    # If text is empty (cursor after a space), prev is last complete word
-                    if full_line.endswith(' '):
-                        prev_word = parts[-1] if parts else ''
+                    prev_word = parts[-1] if full_line.endswith(' ') else (parts[-2] if len(parts) >= 2 else '')
 
                     result = subprocess.run(
                         [COMPLETIONS[cmd], cmd, text, prev_word],
@@ -71,11 +63,10 @@ def completer(text, state):
 
                     if len(lines) == 0:
                         pass
-                    if len(lines) == 1:
+                    elif len(lines) == 1:
                         _tab_pressed_once = False
                         return lines[0] + ' '
                     else:
-                        # Multiple candidates: check for LCP first
                         lcp = longest_common_prefix(lines)
                         if lcp > text:
                             _tab_pressed_once = False
@@ -94,6 +85,7 @@ def completer(text, state):
                     pass
             return None
 
+        # Filename completion
         if '/' in text:
             dir_part, prefix = text.rsplit('/', 1)
             search_dir = dir_part + '/'
@@ -131,7 +123,6 @@ def completer(text, state):
         lcp = longest_common_prefix(matches)
 
         if lcp > prefix:
-            # Can extend to LCP (no trailing char — multiple matches remain)
             _tab_pressed_once = False
             if state == 0:
                 return search_dir + lcp
@@ -203,7 +194,6 @@ readline.set_completer_delims(' ')
 
 
 def parse_args(input_str):
-    """Parse a command string into arguments, handling single/double quotes and backslash escaping."""
     args = []
     current = ''
     in_single_quote = False
@@ -232,7 +222,7 @@ def parse_args(input_str):
             else:
                 current += char
 
-        else:  # Unquoted
+        else:
             if char == '\\' and i + 1 < len(input_str):
                 current += input_str[i + 1]
                 i += 1
@@ -256,10 +246,6 @@ def parse_args(input_str):
 
 
 def extract_redirection(args):
-    """
-    Scan args for >, 1>, 2>, >>, 1>>, 2>> redirection tokens.
-    Returns (filtered_args, stdout_file, stdout_append, stderr_file, stderr_append).
-    """
     filtered = []
     stdout_file = None
     stdout_append = False
@@ -302,7 +288,6 @@ def extract_redirection(args):
 
 
 def check_path_variable(command):
-    """Search PATH directories for an executable matching the command name."""
     path = os.environ.get('PATH', '')
     dirs = path.split(os.pathsep)
     for directory in dirs:
@@ -315,6 +300,7 @@ def check_path_variable(command):
                 if os.access(full_path, os.X_OK):
                     return full_path
     return -1
+
 
 def reap_jobs():
     """Check for completed jobs, print Done lines, remove from JOBS."""
@@ -343,15 +329,22 @@ def main():
         reap_jobs()
         sys.stdout.write("$ ")
         sys.stdout.flush()
-        user_input = input()
+
+        try:
+            user_input = input()
+        except EOFError:
+            break
 
         args = parse_args(user_input)
         if not args:
             continue
 
         args, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(args)
+        if not args:
+            continue
 
-        # Check for background execution
+        # Check for background execution (before redirection was extracted,
+        # & should appear as last token in original args — check here too)
         background = False
         if args and args[-1] == '&':
             background = True
@@ -398,16 +391,13 @@ def main():
                     print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
 
             elif command == 'complete':
-                # '-C' tells complete to register a completer script for a command
                 if rest and rest[0] == '-C':
                     completer_path = rest[1] if len(rest) > 1 else ''
                     cmd_name = rest[2] if len(rest) > 2 else ''
                     COMPLETIONS[cmd_name] = completer_path
-                # -r tells complete to remove registered completion rules for specified command
                 elif rest and rest[0] == '-r':
                     cmd_name = rest[1] if len(rest) > 1 else ''
-                    COMPLETIONS.pop(cmd_name, None) # no-op if not registered
-                # '-p' tells complete to print the completion specification registered for a given command
+                    COMPLETIONS.pop(cmd_name, None)
                 elif rest and rest[0] == '-p':
                     cmd_name = rest[1] if len(rest) > 1 else ''
                     if cmd_name in COMPLETIONS:
@@ -416,14 +406,12 @@ def main():
                     else:
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
-                elif command == 'jobs':
-                    # First reap done jobs (prints Done lines and removes them)
-                    reap_jobs()
-                    # Then display remaining running jobs
-                    all_jobs = sorted(JOBS, key=lambda j: j['num'])
-                    for i, job in enumerate(all_jobs):
-                        marker = '+' if i == len(all_jobs) - 1 else '-' if i == len(all_jobs) - 2 else ' '
-                        print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
+            elif command == 'jobs':
+                reap_jobs()
+                all_jobs = sorted(JOBS, key=lambda j: j['num'])
+                for i, job in enumerate(all_jobs):
+                    marker = '+' if i == len(all_jobs) - 1 else '-' if i == len(all_jobs) - 2 else ' '
+                    print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
 
             else:
                 full_path = check_path_variable(command)
@@ -436,7 +424,13 @@ def main():
                             stderr=stderr_out
                         )
                         job_num = len(JOBS) + 1
-                        JOBS.append({'num': job_num, 'pid': proc.pid, 'cmd': ' '.join(args) + ' &', 'proc': proc})
+                        JOBS.append({
+                            'num': job_num,
+                            'pid': proc.pid,
+                            'cmd': ' '.join(args) + ' &',
+                            'proc': proc,
+                            'done': False
+                        })
                         print(f"[{job_num}] {proc.pid}")
                     else:
                         subprocess.run(
