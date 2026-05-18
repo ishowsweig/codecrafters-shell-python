@@ -50,8 +50,17 @@ def completer(text, state):
         if cmd in COMPLETIONS:
             if state == 0:
                 try:
+                    # argv[2]: current word being completed (text)
+                    # argv[3]: previous word (word before cursor), or empty string
+                    parts = full_line.split()
+                    prev_word = parts[-2] if len(parts) >= 2 and not full_line.endswith(' ') else (
+                        parts[-1] if parts else '')
+                    # If text is empty (cursor after a space), prev is last complete word
+                    if full_line.endswith(' '):
+                        prev_word = parts[-1] if parts else ''
+
                     result = subprocess.run(
-                        [COMPLETIONS[cmd]],
+                        [COMPLETIONS[cmd], cmd, text, prev_word],
                         capture_output=True, text=True
                     )
                     lines = result.stdout.strip().splitlines()
