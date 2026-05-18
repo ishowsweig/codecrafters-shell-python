@@ -3,7 +3,7 @@ import os
 import subprocess
 import readline
 
-BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd']
+BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete']
 
 
 def get_path_executables():
@@ -318,6 +318,9 @@ def main():
                     os.chdir(path)
                 else:
                     print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
+
+            elif command == 'complete':
+                pass
 
             else:
                 full_path = check_path_variable(command)
