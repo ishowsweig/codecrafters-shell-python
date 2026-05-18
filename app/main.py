@@ -320,7 +320,9 @@ def main():
                     print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
 
             elif command == 'complete':
-                pass
+                if rest and rest[0] == '-p':
+                    cmd_name = rest[1] if len(rest) > 1 else ''
+                    print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
 
             else:
                 full_path = check_path_variable(command)
