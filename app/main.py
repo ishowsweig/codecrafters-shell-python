@@ -4,7 +4,7 @@ import subprocess
 import readline
 
 # Built-in shell commands
-BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete']
+BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs']
 # Registered completer script commands
 COMPLETIONS = {}    # command -> completer_path
 
@@ -366,7 +366,6 @@ def main():
                 else:
                     print(f"cd: {path}: No such file or directory", file=stderr_out or sys.stderr)
 
-            # 'complete' command: registers completer scripts commands
             elif command == 'complete':
                 # '-C' tells complete to register a completer script for a command
                 if rest and rest[0] == '-C':
@@ -385,6 +384,9 @@ def main():
                         print(f"complete -C '{path}' {cmd_name}", file=stdout_out or sys.stdout)
                     else:
                         print(f"complete: {cmd_name}: no completion specification", file=stderr_out or sys.stderr)
+
+            elif command == 'jobs':
+                pass
 
             else:
                 full_path = check_path_variable(command)
