@@ -77,7 +77,17 @@ def completer(text, state):
                 return search_dir + match + suffix
             return None
 
-        # Multiple matches
+        # Multiple matches — try LCP first
+        lcp = longest_common_prefix(matches)
+
+        if lcp > prefix:
+            # Can extend to LCP (no trailing char — multiple matches remain)
+            _tab_pressed_once = False
+            if state == 0:
+                return search_dir + lcp
+            return None
+
+        # LCP == current prefix: bell on first tab, list on second
         display = [
             e + '/' if os.path.isdir(os.path.join(dir_part, e)) else e
             for e in matches
