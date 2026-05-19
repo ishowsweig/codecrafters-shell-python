@@ -3,10 +3,10 @@ import os
 import subprocess
 import readline
 
-BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs']
-COMPLETIONS = {}   # command -> completer_path
-JOBS = []          # list of job dicts
-
+BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs', 'history']
+COMPLETIONS = {}
+JOBS = []
+HISTORY = []
 
 def get_path_executables():
     executables = set()
@@ -20,7 +20,6 @@ def get_path_executables():
                 executables.add(file)
     return executables
 
-
 def longest_common_prefix(strings):
     if not strings:
         return ''
@@ -32,22 +31,15 @@ def longest_common_prefix(strings):
                 return ''
     return prefix
 
-
 _tab_pressed_once = False
-
 
 def completer(text, state):
     global _tab_pressed_once
-
     full_line = readline.get_line_buffer()
 
-    # ------------------------------------------------------------------ #
-    # Filename / path completion (when typing an argument after a space)  #
-    # ------------------------------------------------------------------ #
     if ' ' in full_line:
         cmd = full_line.split()[0]
 
-        # Registered completer script takes priority
         if cmd in COMPLETIONS:
             if state == 0:
                 try:
@@ -71,7 +63,6 @@ def completer(text, state):
                         if lcp > text:
                             _tab_pressed_once = False
                             return lcp + ' ' if len([l for l in lines if l == lcp]) == 1 else lcp
-                        # LCP == current input: bell first, list on second tab
                         if not _tab_pressed_once:
                             _tab_pressed_once = True
                             sys.stdout.write('\x07')
@@ -85,7 +76,6 @@ def completer(text, state):
                     pass
             return None
 
-        # Filename completion
         if '/' in text:
             dir_part, prefix = text.rsplit('/', 1)
             search_dir = dir_part + '/'
@@ -119,7 +109,6 @@ def completer(text, state):
                 return search_dir + match + suffix
             return None
 
-        # Multiple matches — try LCP first
         lcp = longest_common_prefix(matches)
 
         if lcp > prefix:
@@ -128,7 +117,6 @@ def completer(text, state):
                 return search_dir + lcp
             return None
 
-        # LCP == current prefix: bell on first tab, list on second
         display = [
             e + '/' if os.path.isdir(os.path.join(dir_part, e)) else e
             for e in matches
@@ -147,9 +135,6 @@ def completer(text, state):
                 sys.stdout.flush()
             return None
 
-    # ------------------------------------------------------------------ #
-    # Command name completion                                              #
-    # ------------------------------------------------------------------ #
     candidates = list(BUILTIN_COMMANDS) + list(get_path_executables())
     matches = sorted(set(cmd for cmd in candidates if cmd.startswith(text)))
 
@@ -184,7 +169,6 @@ def completer(text, state):
                 sys.stdout.flush()
             return None
 
-
 readline.set_completer(completer)
 readline.parse_and_bind('tab: complete')
 readline.parse_and_bind('set completion-query-items -1')
@@ -192,50 +176,49 @@ readline.parse_and_bind('set show-all-if-unmodified off')
 readline.set_completion_display_matches_hook(lambda *_: None)
 readline.set_completer_delims(' ')
 
-
 def parse_args(input_str):
     args = []
     current = ''
-    in_single_quote = False
-    in_double_quote = False
+    in_single = False
+    in_double = False
     i = 0
 
     while i < len(input_str):
-        char = input_str[i]
+        c = input_str[i]
 
-        if in_single_quote:
-            if char == "'":
-                in_single_quote = False
+        if in_single:
+            if c == "'":
+                in_single = False
             else:
-                current += char
+                current += c
 
-        elif in_double_quote:
-            if char == '"':
-                in_double_quote = False
-            elif char == '\\' and i + 1 < len(input_str):
-                next_char = input_str[i + 1]
-                if next_char in ('"', '\\', '$', '`', '\n'):
-                    current += next_char
+        elif in_double:
+            if c == '"':
+                in_double = False
+            elif c == '\\' and i + 1 < len(input_str):
+                nxt = input_str[i+1]
+                if nxt in ('"', '\\', '$', '`', '\n'):
+                    current += nxt
                     i += 1
                 else:
-                    current += char
+                    current += c
             else:
-                current += char
+                current += c
 
         else:
-            if char == '\\' and i + 1 < len(input_str):
-                current += input_str[i + 1]
+            if c == '\\' and i + 1 < len(input_str):
+                current += input_str[i+1]
                 i += 1
-            elif char == "'":
-                in_single_quote = True
-            elif char == '"':
-                in_double_quote = True
-            elif char == ' ':
+            elif c == "'":
+                in_single = True
+            elif c == '"':
+                in_double = True
+            elif c == ' ':
                 if current:
                     args.append(current)
                     current = ''
             else:
-                current += char
+                current += c
 
         i += 1
 
@@ -244,7 +227,6 @@ def parse_args(input_str):
 
     return args
 
-
 def extract_redirection(args):
     filtered = []
     stdout_file = None
@@ -252,81 +234,93 @@ def extract_redirection(args):
     stderr_file = None
     stderr_append = False
     i = 0
-    while i < len(args):
-        if args[i] in ('>>', '1>>'):
-            if i + 1 < len(args):
-                stdout_file = args[i + 1]
-                stdout_append = True
-                i += 2
-            else:
-                i += 1
-        elif args[i] in ('>', '1>'):
-            if i + 1 < len(args):
-                stdout_file = args[i + 1]
-                stdout_append = False
-                i += 2
-            else:
-                i += 1
-        elif args[i] == '2>>':
-            if i + 1 < len(args):
-                stderr_file = args[i + 1]
-                stderr_append = True
-                i += 2
-            else:
-                i += 1
-        elif args[i] == '2>':
-            if i + 1 < len(args):
-                stderr_file = args[i + 1]
-                stderr_append = False
-                i += 2
-            else:
-                i += 1
-        else:
-            filtered.append(args[i])
-            i += 1
-    return filtered, stdout_file, stdout_append, stderr_file, stderr_append
 
+    while i < len(args):
+        tok = args[i]
+
+        if tok in ('>>', '1>>'):
+            stdout_file = args[i+1]
+            stdout_append = True
+            i += 2
+        elif tok in ('>', '1>'):
+            stdout_file = args[i+1]
+            stdout_append = False
+            i += 2
+        elif tok == '2>>':
+            stderr_file = args[i+1]
+            stderr_append = True
+            i += 2
+        elif tok == '2>':
+            stderr_file = args[i+1]
+            stderr_append = False
+            i += 2
+        else:
+            filtered.append(tok)
+            i += 1
+
+    return filtered, stdout_file, stdout_append, stderr_file, stderr_append
 
 def check_path_variable(command):
     path = os.environ.get('PATH', '')
-    dirs = path.split(os.pathsep)
-    for directory in dirs:
+    for directory in path.split(os.pathsep):
         if not os.path.isdir(directory):
             continue
         for file in os.listdir(directory):
             filename, ext = os.path.splitext(file)
             if filename.lower() == command:
-                full_path = os.path.join(directory, file)
-                if os.access(full_path, os.X_OK):
-                    return full_path
+                full = os.path.join(directory, file)
+                if os.access(full, os.X_OK):
+                    return full
     return -1
 
+def next_job_number():
+    used = {job['num'] for job in JOBS}
+    n = 1
+    while n in used:
+        n += 1
+    return n
 
 def reap_jobs():
-    """Check for completed jobs, print Done lines, remove from JOBS."""
     for job in JOBS:
-        job['done'] = job['proc'].poll() is not None
+        if job['proc'].poll() is not None:
+            job['done'] = True
 
-    done_jobs = sorted([j for j in JOBS if j['done']], key=lambda j: j['num'])
-    all_jobs = sorted(JOBS, key=lambda j: j['num'])
+def print_done_jobs():
+    for job in JOBS:
+        if job.get('done') and not job.get('reported'):
+            cmd = job['cmd'].removesuffix(' &')
+            print(f"[{job['num']}]+  Done                 {cmd}")
+            job['reported'] = True
 
-    for job in done_jobs:
-        i = all_jobs.index(job)
-        if i == len(all_jobs) - 1:
-            marker = '+'
-        elif i == len(all_jobs) - 2:
-            marker = '-'
-        else:
-            marker = ' '
-        cmd = job['cmd'].removesuffix(' &')
-        print(f"[{job['num']}]{marker}  {'Done':<23} {cmd}")
+def run_pipeline(left, right, stdout_out, stderr_out):
+    r, w = os.pipe()
 
-    JOBS[:] = [j for j in JOBS if not j['done']]
+    pid1 = os.fork()
+    if pid1 == 0:
+        os.dup2(w, 1)
+        os.close(r)
+        os.close(w)
+        full = check_path_variable(left[0])
+        os.execv(full, left)
 
+    pid2 = os.fork()
+    if pid2 == 0:
+        os.dup2(r, 0)
+        os.close(w)
+        os.close(r)
+        full = check_path_variable(right[0])
+        os.execv(full, right)
+
+    os.close(r)
+    os.close(w)
+    os.waitpid(pid1, 0)
+    os.waitpid(pid2, 0)
 
 def main():
     while True:
         reap_jobs()
+        print_done_jobs()
+
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
@@ -339,12 +333,37 @@ def main():
         if not args:
             continue
 
+        # Pipeline detection BEFORE redirection
+        if '|' in args:
+            pipe_index = args.index('|')
+            left = args[:pipe_index]
+            right = args[pipe_index+1:]
+
+            if not left or not right:
+                continue
+
+            left, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(left)
+            right, _, _, _, _ = extract_redirection(right)
+
+            stdout_mode = 'a' if stdout_append else 'w'
+            stderr_mode = 'a' if stderr_append else 'w'
+            stdout_out = open(stdout_file, stdout_mode) if stdout_file else None
+            stderr_out = open(stderr_file, stderr_mode) if stderr_file else None
+
+            try:
+                run_pipeline(left, right, stdout_out, stderr_out)
+            finally:
+                if stdout_out: stdout_out.close()
+                if stderr_out: stderr_out.close()
+
+            reap_jobs()
+            print_done_jobs()
+            continue
+
         args, stdout_file, stdout_append, stderr_file, stderr_append = extract_redirection(args)
         if not args:
             continue
 
-        # Check for background execution (before redirection was extracted,
-        # & should appear as last token in original args — check here too)
         background = False
         if args and args[-1] == '&':
             background = True
@@ -354,6 +373,7 @@ def main():
 
         command = args[0]
         rest = args[1:]
+        HISTORY.append(command)
 
         stdout_mode = 'a' if stdout_append else 'w'
         stderr_mode = 'a' if stderr_append else 'w'
@@ -372,10 +392,12 @@ def main():
                 out = stdout_out or sys.stdout
                 if arg in BUILTIN_COMMANDS:
                     print(f"{arg} is a shell builtin", file=out)
-                elif check_path_variable(arg) != -1:
-                    print(f'{arg} is {check_path_variable(arg)}', file=out)
                 else:
-                    print(f"{arg}: not found", file=out)
+                    full = check_path_variable(arg)
+                    if full != -1:
+                        print(f"{arg} is {full}", file=out)
+                    else:
+                        print(f"{arg}: not found", file=out)
 
             elif command == 'pwd':
                 print(os.getcwd(), file=stdout_out or sys.stdout)
@@ -408,46 +430,61 @@ def main():
 
             elif command == 'jobs':
                 reap_jobs()
-                all_jobs = sorted(JOBS, key=lambda j: j['num'])
+
+                all_jobs = JOBS[:]  # preserve order
+
                 for i, job in enumerate(all_jobs):
-                    marker = '+' if i == len(all_jobs) - 1 else '-' if i == len(all_jobs) - 2 else ' '
-                    print(f"[{job['num']}]{marker}  {'Running':<23} {job['cmd']}")
+                    if i == len(all_jobs) - 1:
+                        marker = '+'
+                    elif i == len(all_jobs) - 2:
+                        marker = '-'
+                    else:
+                        marker = ' '
+
+                    status = "Done" if job.get('done') else "Running"
+                    cmd = job['cmd']
+                    print(f"[{job['num']}]{marker}  {status:<23} {cmd}")
+
+            elif command == 'history':
+                for i, cmd in enumerate(HISTORY, 1):
+                    print(f"\t{i} {cmd}")
+
 
             else:
-                full_path = check_path_variable(command)
-                if full_path != -1:
+                full = check_path_variable(command)
+                if full != -1:
                     if background:
                         proc = subprocess.Popen(
                             [command, *rest],
-                            executable=full_path,
+                            executable=full,
                             stdout=stdout_out,
                             stderr=stderr_out
                         )
-                        job_num = len(JOBS) + 1
+                        job_num = next_job_number()
                         JOBS.append({
                             'num': job_num,
                             'pid': proc.pid,
                             'cmd': ' '.join(args) + ' &',
                             'proc': proc,
-                            'done': False
+                            'done': False,
+                            'reported': False
                         })
                         print(f"[{job_num}] {proc.pid}")
                     else:
                         subprocess.run(
                             [command, *rest],
-                            executable=full_path,
+                            executable=full,
                             stdout=stdout_out,
                             stderr=stderr_out
                         )
+                        reap_jobs()
+                        print_done_jobs()
                 else:
                     print(f"{command}: command not found", file=stderr_out or sys.stderr)
 
         finally:
-            if stdout_out:
-                stdout_out.close()
-            if stderr_out:
-                stderr_out.close()
-
+            if stdout_out: stdout_out.close()
+            if stderr_out: stderr_out.close()
 
 if __name__ == "__main__":
     main()
