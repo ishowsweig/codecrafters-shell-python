@@ -446,8 +446,15 @@ def main():
                     print(f"[{job['num']}]{marker}  {status:<23} {cmd}")
 
             elif command == 'history':
-                for i, cmd in enumerate(HISTORY, 1):
-                    print(f"    {i} {cmd}")
+
+                if rest and rest[0].isdigit():
+                    history_item_count = len(HISTORY)
+                    n = int(rest[0])
+                    for i in range(history_item_count-n, history_item_count):
+                        print(f"    {i+1} {HISTORY[i]}")
+                else:
+                    for i, cmd in enumerate(HISTORY, 1):
+                        print(f"    {i} {cmd}")
 
 
             else:
