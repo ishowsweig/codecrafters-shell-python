@@ -317,6 +317,14 @@ def run_pipeline(left, right, stdout_out, stderr_out):
     os.waitpid(pid1, 0)
     os.waitpid(pid2, 0)
 
+def read_history_from_file(hist_file):
+    try:
+        with open(hist_file, 'r', encoding='utf-8') as file:
+            return [line for line in file.read().splitlines() if line.strip()]
+    except Exception:
+        return []
+
+
 def main():
     while True:
         reap_jobs()
@@ -445,16 +453,21 @@ def main():
                     print(f"[{job['num']}]{marker}  {status:<23} {cmd}")
 
             elif command == 'history':
-
-                if rest and rest[0].isdigit():
-                    history_item_count = len(HISTORY)
-                    n = int(rest[0])
-                    for i in range(history_item_count-n, history_item_count):
-                        print(f"    {i+1} {HISTORY[i]}")
+                if rest:
+                    if rest[0].isdigit():
+                        history_item_count = len(HISTORY)
+                        n = int(rest[0])
+                        for i in range(history_item_count - n, history_item_count):
+                            print(f"    {i + 1} {HISTORY[i]}", file=stdout_out or sys.stdout)
+                    elif rest[0] == '-r' and len(rest) > 1:
+                        hist_file = rest[1]
+                        if os.path.isfile(hist_file) and os.access(hist_file, os.R_OK):
+                            added_history = read_history_from_file(hist_file)
+                            if added_history:
+                                HISTORY.extend(added_history)
                 else:
                     for i, cmd in enumerate(HISTORY, 1):
-                        print(f"    {i} {cmd}")
-
+                        print(f"    {i} {cmd}", file=stdout_out or sys.stdout)
 
             else:
                 full = check_path_variable(command)
