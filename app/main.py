@@ -356,7 +356,8 @@ def expand_variables(args):
             lambda m: VARIABLES.get(m.group(1) or m.group(2), os.environ.get(m.group(1) or m.group(2), '')),
             arg
         )
-        expanded.append(result)
+        if result != '':
+            expanded.append(result)
     return expanded
 
 def main():
