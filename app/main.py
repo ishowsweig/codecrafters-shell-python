@@ -175,6 +175,7 @@ readline.parse_and_bind('set completion-query-items -1')
 readline.parse_and_bind('set show-all-if-unmodified off')
 readline.set_completion_display_matches_hook(lambda *_: None)
 readline.set_completer_delims(' ')
+readline.set_auto_history(True)
 
 def parse_args(input_str):
     args = []
@@ -321,11 +322,9 @@ def main():
         reap_jobs()
         print_done_jobs()
 
-        sys.stdout.write("$ ")
-        sys.stdout.flush()
 
         try:
-            user_input = input()
+            user_input = input("$ ")
         except EOFError:
             break
 
