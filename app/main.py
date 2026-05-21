@@ -351,7 +351,11 @@ def save_history_on_exit():
 def expand_variables(args):
     expanded = []
     for arg in args:
-        result = re.sub(r'\$([A-Za-z_][A-Za-z0-9_]*)', lambda m: VARIABLES.get(m.group(1), os.environ.get(m.group(1), '')), arg)
+        result = re.sub(
+            r'\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)',
+            lambda m: VARIABLES.get(m.group(1) or m.group(2), os.environ.get(m.group(1) or m.group(2), '')),
+            arg
+        )
         expanded.append(result)
     return expanded
 
