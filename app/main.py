@@ -8,6 +8,7 @@ COMPLETIONS = {}
 JOBS = []
 HISTORY = []
 HISTORY_LAST_APPENDED = 0
+VARIABLES = {}
 
 def get_path_executables():
     executables = set()
@@ -513,6 +514,13 @@ def main():
                     for i, cmd in enumerate(HISTORY, 1):
                         print(f"    {i} {cmd}", file=stdout_out or sys.stdout)
 
+            elif command == 'declare':
+                if rest and rest[0] == '-p':
+                    var_name = rest[1] if len(rest) > 1 else ''
+                    if var_name in VARIABLES:
+                        print(f"declare -- {var_name}=\"{VARIABLES[var_name]}\"", file=stdout_out or sys.stdout)
+                    else:
+                        print(f"declare: {var_name}: not found", file=stderr_out or sys.stderr)
             else:
                 full = check_path_variable(command)
                 if full != -1:
