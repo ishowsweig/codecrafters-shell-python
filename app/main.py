@@ -9,7 +9,6 @@ JOBS = []
 HISTORY = []
 HISTORY_LAST_APPENDED = 0
 
-
 def get_path_executables():
     executables = set()
     path = os.environ.get('PATH', '')
@@ -336,6 +335,13 @@ def write_history_to_file(hist_file, hist):
         return []
 
 def main():
+    global HISTORY_LAST_APPENDED
+    hist_file = os.environ.get('HISTFILE', '')
+    if hist_file and os.path.isfile(hist_file) and os.access(hist_file, os.R_OK):
+        loaded = read_history_from_file(hist_file)
+        if loaded:
+            HISTORY.extend(loaded)
+            HISTORY_LAST_APPENDED = len(HISTORY)
     while True:
         reap_jobs()
         print_done_jobs()
