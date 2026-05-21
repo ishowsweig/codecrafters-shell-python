@@ -7,6 +7,8 @@ BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs', 'hi
 COMPLETIONS = {}
 JOBS = []
 HISTORY = []
+HISTORY_LAST_APPENDED = 0
+
 
 def get_path_executables():
     executables = set()
@@ -477,7 +479,17 @@ def main():
                         hist_file = rest[1]
                         if not os.path.exists(hist_file):
                             write_history_to_file(hist_file, HISTORY)
-
+                    elif rest[0] == '-a' and len(rest) > 1:
+                        global HISTORY_LAST_APPENDED
+                        hist_file = rest[1]
+                        new_entries = HISTORY[HISTORY_LAST_APPENDED:]
+                        if new_entries:
+                            try:
+                                with open(hist_file, 'a', encoding='utf-8') as f:
+                                    f.write('\n'.join(new_entries) + '\n')
+                            except Exception:
+                                pass
+                        HISTORY_LAST_APPENDED = len(HISTORY)
                 else:
                     for i, cmd in enumerate(HISTORY, 1):
                         print(f"    {i} {cmd}", file=stdout_out or sys.stdout)
