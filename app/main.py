@@ -2,6 +2,7 @@ import sys
 import os
 import subprocess
 import readline
+import re
 
 BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs', 'history', 'declare']
 COMPLETIONS = {}
@@ -521,9 +522,12 @@ def main():
                         print(f"declare -- {var_name}=\"{VARIABLES[var_name]}\"", file=stdout_out or sys.stdout)
                     else:
                         print(f"declare: {var_name}: not found", file=stderr_out or sys.stderr)
-                elif rest and '=' in rest[0]:
-                    name, _, value = rest[0].partition('=')
+            elif rest and '=' in rest[0]:
+                name, _, value = rest[0].partition('=')
+                if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
                     VARIABLES[name] = value
+                else:
+                    print(f"declare: `{rest[0]}': not a valid identifier", file=stderr_out or sys.stderr)
 
             else:
                 full = check_path_variable(command)
