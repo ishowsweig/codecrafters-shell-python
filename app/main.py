@@ -373,7 +373,7 @@ def main():
 
         command = args[0]
         rest = args[1:]
-        HISTORY.append(command)
+        HISTORY.append(user_input)
 
         stdout_mode = 'a' if stdout_append else 'w'
         stderr_mode = 'a' if stderr_append else 'w'
@@ -447,7 +447,7 @@ def main():
 
             elif command == 'history':
                 for i, cmd in enumerate(HISTORY, 1):
-                    print(f"\t{i} {cmd}")
+                    print(f"    {i} {cmd}")
 
 
             else:
