@@ -486,7 +486,6 @@ def main():
                         if not os.path.exists(hist_file):
                             write_history_to_file(hist_file, HISTORY)
                     elif rest[0] == '-a' and len(rest) > 1:
-                        global HISTORY_LAST_APPENDED
                         hist_file = rest[1]
                         new_entries = HISTORY[HISTORY_LAST_APPENDED:]
                         if new_entries:
