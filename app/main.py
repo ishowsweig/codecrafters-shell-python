@@ -324,6 +324,14 @@ def read_history_from_file(hist_file):
     except Exception:
         return []
 
+def write_history_to_file(hist_file, hist):
+    try:
+        with open(hist_file, 'w', encoding='utf-8') as file:
+            history_output = '\n'.join(hist)
+            history_output += '\n'
+            file.write(history_output)
+    except Exception:
+        return []
 
 def main():
     while True:
@@ -465,6 +473,11 @@ def main():
                             added_history = read_history_from_file(hist_file)
                             if added_history:
                                 HISTORY.extend(added_history)
+                    elif rest[0] == '-w' and len(rest) > 1:
+                        hist_file = rest[1]
+                        if not os.path.exists(hist_file):
+                            write_history_to_file(hist_file, HISTORY)
+
                 else:
                     for i, cmd in enumerate(HISTORY, 1):
                         print(f"    {i} {cmd}", file=stdout_out or sys.stdout)
