@@ -516,18 +516,24 @@ def main():
                         print(f"    {i} {cmd}", file=stdout_out or sys.stdout)
 
             elif command == 'declare':
-                if rest and rest[0] == '-p':
+                if not rest:
+                    pass  # no-op for now
+                elif rest[0] == '-p':
                     var_name = rest[1] if len(rest) > 1 else ''
                     if var_name in VARIABLES:
                         print(f"declare -- {var_name}=\"{VARIABLES[var_name]}\"", file=stdout_out or sys.stdout)
                     else:
                         print(f"declare: {var_name}: not found", file=stderr_out or sys.stderr)
-            elif rest and '=' in rest[0]:
-                name, _, value = rest[0].partition('=')
-                if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
-                    VARIABLES[name] = value
                 else:
-                    print(f"declare: `{rest[0]}': not a valid identifier", file=stderr_out or sys.stderr)
+                    arg = rest[0]
+                    if '=' in arg:
+                        name, _, value = arg.partition('=')
+                        if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+                            VARIABLES[name] = value
+                        else:
+                            print(f"declare: `{arg}': not a valid identifier", file=stderr_out or sys.stderr)
+                    else:
+                        print(f"declare: `{arg}': not a valid identifier", file=stderr_out or sys.stderr)
 
             else:
                 full = check_path_variable(command)
