@@ -521,6 +521,10 @@ def main():
                         print(f"declare -- {var_name}=\"{VARIABLES[var_name]}\"", file=stdout_out or sys.stdout)
                     else:
                         print(f"declare: {var_name}: not found", file=stderr_out or sys.stderr)
+                elif rest and '=' in rest[0]:
+                    name, _, value = rest[0].partition('=')
+                    VARIABLES[name] = value
+
             else:
                 full = check_path_variable(command)
                 if full != -1:
