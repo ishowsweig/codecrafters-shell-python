@@ -3,7 +3,7 @@ import os
 import subprocess
 import readline
 
-BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs', 'history']
+BUILTIN_COMMANDS = ['exit', 'echo', 'type', 'pwd', 'cd', 'complete', 'jobs', 'history', 'declare']
 COMPLETIONS = {}
 JOBS = []
 HISTORY = []
