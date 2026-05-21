@@ -348,6 +348,13 @@ def save_history_on_exit():
             except Exception:
                 pass
 
+def expand_variables(args):
+    expanded = []
+    for arg in args:
+        result = re.sub(r'\$([A-Za-z_][A-Za-z0-9_]*)', lambda m: VARIABLES.get(m.group(1), os.environ.get(m.group(1), '')), arg)
+        expanded.append(result)
+    return expanded
+
 def main():
     global HISTORY_LAST_APPENDED
     hist_file = os.environ.get('HISTFILE', '')
@@ -370,12 +377,15 @@ def main():
         args = parse_args(user_input)
         if not args:
             continue
+        args = expand_variables(args)
 
         # Pipeline detection BEFORE redirection
         if '|' in args:
             pipe_index = args.index('|')
             left = args[:pipe_index]
             right = args[pipe_index+1:]
+            left = expand_variables(left)
+            right = expand_variables(right)
 
             if not left or not right:
                 continue
