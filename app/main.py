@@ -334,6 +334,18 @@ def write_history_to_file(hist_file, hist):
     except Exception:
         return []
 
+def save_history_on_exit():
+    global HISTORY_LAST_APPENDED
+    hist_file = os.environ.get('HISTFILE', '')
+    if hist_file:
+        new_entries = HISTORY[HISTORY_LAST_APPENDED:]
+        if new_entries:
+            try:
+                with open(hist_file, 'a', encoding='utf-8') as f:
+                    f.write('\n'.join(new_entries) + '\n')
+            except Exception:
+                pass
+
 def main():
     global HISTORY_LAST_APPENDED
     hist_file = os.environ.get('HISTFILE', '')
@@ -350,6 +362,7 @@ def main():
         try:
             user_input = input("$ ")
         except EOFError:
+            save_history_on_exit()
             break
 
         args = parse_args(user_input)
@@ -405,6 +418,7 @@ def main():
 
         try:
             if command == 'exit':
+                save_history_on_exit()
                 sys.exit(0)
 
             elif command == 'echo':
